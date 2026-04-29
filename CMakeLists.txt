@@ -1,47 +1,47 @@
 cmake_minimum_required(VERSION 3.16)
-project(BankingSystem LANGUAGES CXX)
+project(BankingSystem LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# ── SQLite3 ───────────────────────────────────────────────────────────────────
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(SQLITE3 REQUIRED sqlite3)
+# 1. Definiamo i sorgenti della libreria core (senza GLOB per evitare errori)
+set(CORE_SOURCES 
+    "src/DatabaseManager.cpp"
+    "src/Repository.cpp"
+    "src/BankService.cpp"
+    "src/sqlite3.c"
+)
 
-# ── Include path condiviso ────────────────────────────────────────────────────
-include_directories(${CMAKE_SOURCE_DIR}/include)
-
-# ── Logica per le opzioni di compilazione (MSVC vs GCC/Clang) ─────────────────
-if(MSVC)
-    set(MY_COMPILE_OPTIONS /W4)
-else()
-    set(MY_COMPILE_OPTIONS -Wall -Wextra -Wpedantic)
-endif()
-
-# ── Libreria core ─────────────────────────────────────────────────────────────
-file(GLOB CORE_SOURCES "src/DatabaseManager.cpp"
-                        "src/Repository.cpp"
-                        "src/BankService.cpp")
-
+# 2. Creiamo la libreria
 add_library(banking_core STATIC ${CORE_SOURCES})
-target_include_directories(banking_core PUBLIC
-    ${CMAKE_SOURCE_DIR}/include
-    ${SQLITE3_INCLUDE_DIRS})
-target_link_libraries(banking_core PUBLIC ${SQLITE3_LIBRARIES})
-target_compile_options(banking_core PRIVATE ${MY_COMPILE_OPTIONS})
+
+# 3. Specifichiamo dove sono gli header (.h)
+# PUBLIC significa che chiunque usi banking_core vedrà anche questi include
+target_include_directories(banking_core PUBLIC "${CMAKE_SOURCE_DIR}/include")
+
+# 4. Opzioni di compilazione
+if(MSVC)
+    target_compile_options(banking_core PRIVATE /W4)
+    target_compile_definitions(banking_core PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(banking_core PRIVATE -Wall -Wextra)
+endif()
 
 # ── Eseguibile principale ─────────────────────────────────────────────────────
 add_executable(banking src/main.cpp)
 target_link_libraries(banking PRIVATE banking_core)
-target_compile_options(banking PRIVATE ${MY_COMPILE_OPTIONS}
-    $<$<CONFIG:Release>:-O2>)
 
 # ── Test ──────────────────────────────────────────────────────────────────────
-add_executable(test_bank tests/test_bank.cpp)
-target_link_libraries(test_bank PRIVATE banking_core)
-target_compile_options(test_bank PRIVATE ${MY_COMPILE_OPTIONS})
+# Assicurati che il percorso tests/test_bank.cpp sia corretto rispetto a questo file
+if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_bank.cpp")
+    add_executable(test_bank tests/test_bank.cpp)
+    target_link_libraries(test_bank PRIVATE banking_core)
+    
+    # Questo comando copia la cartella 'db' nella cartella dell'eseguibile ogni volta che compili
+    add_custom_command(TARGET test_bank POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/db" "$<TARGET_FILE_DIR:test_bank>/db")
+endif()
 
 enable_testing()
-add_test(NAME BankTests
-         COMMAND test_bank
-         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME BankTests COMMAND test_bank WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
