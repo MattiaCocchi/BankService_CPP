@@ -1,6 +1,15 @@
+# Cartelle di compilazione
 build/
+bin/
+obj/
+out/
+
+# Database generati durante i test
 *.db
-*.o
-*.a
-*.out
-.DS_Store
+*.db-journal
+
+# File di configurazione degli IDE
+.vscode/
+.vs/
+*.user
+*.suo
